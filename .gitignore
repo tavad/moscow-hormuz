@@ -1,0 +1,16 @@
+# R
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*~
+*.swp
+
+# Session / temp
+/tmp/
+scratch/
