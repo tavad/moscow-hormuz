@@ -20,7 +20,7 @@ The monitoring procedure in section 5 runs live at
 | `pub_theme.R` | Shared figure styling (sourced by the three scripts above) |
 | `plots/png/` | The six figures as published |
 | `plots/tiff/` | The same figures as LZW TIFF, the format used for journal submission |
-| `data/` | Frozen CSV snapshot of every input series, as fetched in July 2026 |
+| `data/` | Frozen CSV snapshot of every input series, as fetched in August 2026 |
 
 ## Reproducing the figures
 
@@ -35,9 +35,9 @@ and writes every figure to both `plots/png/` and `plots/tiff/`. You need
 tidyverse, scales, lubridate, httr, jsonlite, countrycode, ggrepel, readxl and
 ragg installed, and Arial available to the font system.
 
-Live fetches will reflect source revisions made after July 2026 (the IMF revises
+Live fetches will reflect source revisions made after August 2026 (the IMF revises
 IRFCL, and has renamed series identifiers before). The `data/` directory holds
-the exact vintage the published figures were built from:
+the exact date of the published figures were built from:
 
 | File | Source |
 |---|---|
