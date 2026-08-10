@@ -1,14 +1,11 @@
-# ==============================================================================
-# Publication copy of 03_hormuz_outbound.R, producing manuscript Figure 1. The
-# in-house original is untouched.
-# ==============================================================================
+# Figure 1. Hormuz daily transits, IMF PortWatch chokepoint layer.
 
 suppressPackageStartupMessages({
   library(lubridate)
   library(jsonlite)
   library(httr)
 })
-source("pub_theme.R")
+source("R/pub_theme.R")
 
 DATE_FROM  <- as.Date("2025-12-01")
 CLOSURE    <- as.Date("2026-02-28")
@@ -33,7 +30,6 @@ VESSEL_COLORS <- c(
   "Ro-ro"         = unname(OI["grey"])
 )
 
-#### Fetch
 fetch_portwatch_hormuz <- function(date_from) {
   r <- GET(PW_URL, query = list(
     where             = sprintf("portid='chokepoint6' AND date >= TIMESTAMP '%s'",
@@ -47,7 +43,7 @@ fetch_portwatch_hormuz <- function(date_from) {
   stop_for_status(r)
   j <- fromJSON(content(r, "text", encoding = "UTF-8"))
   df <- as_tibble(j$features$attributes)
-  # date arrives as epoch ms or as "YYYY-MM-DD" text depending on the layer
+  # epoch ms or "YYYY-MM-DD" text, depending on the layer
   if (is.numeric(df$date)) {
     df$date <- as.Date(as.POSIXct(df$date / 1000, origin = "1970-01-01", tz = "UTC"))
   } else {
@@ -65,7 +61,7 @@ if (file.exists(CACHE_FILE) &&
   pw <- fetch_portwatch_hormuz(DATE_FROM)
   saveRDS(pw, CACHE_FILE)
 }
-cat(sprintf("Rows: %d | %s → %s\n", nrow(pw), min(pw$date), max(pw$date)))
+cat(sprintf("Rows: %d | %s to %s\n", nrow(pw), min(pw$date), max(pw$date)))
 
 daily_long <- pw |>
   select(date, all_of(names(VESSEL_COLS))) |>
@@ -77,25 +73,40 @@ totals <- daily_long |> group_by(date) |> summarise(total = sum(n), .groups = "d
 peak   <- slice_max(totals, total, n = 1, with_ties = FALSE)
 
 #### Figure 1
-p1 <- ggplot(daily_long, aes(date, n, fill = category)) +
+p1 <- daily_long |>
+  ggplot(aes(date, n, fill = category)) +
   geom_col(width = 0.9, position = "stack") +
-  geom_vline(xintercept = as.numeric(CLOSURE), color = "grey20",
-             linetype = "dashed", linewidth = 0.45) +
-  annotate("text", x = CLOSURE + 2, y = max(totals$total) * 0.97,
-           label = "Closure of the strait\n(end of February 2026)",
-           hjust = 0, size = 2.7, color = "grey20", lineheight = 0.95) +
-  geom_text(data = peak, aes(x = date, y = total, label = total, fill = NULL),
-            vjust = -0.5, size = 2.6, color = "grey25", inherit.aes = FALSE) +
-  scale_fill_manual(values = VESSEL_COLORS, breaks = VESSEL_ORDER,
-                    guide = guide_legend(nrow = 1)) +
-  scale_x_date(date_breaks = "1 month", date_labels = "%b %Y",
-               expand = expansion(mult = c(0.01, 0.01))) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.12)),
-                     breaks = scales::breaks_pretty(n = 5)) +
-  labs(x = NULL, y = "Vessels per day",
-       caption = pub_note(
-         "IMF PortWatch (portwatch.imf.org), daily transit calls, Strait of Hormuz",
-         note = "AIS-based counts of outbound and inbound transits by vessel type."
-       ))
+  geom_vline(
+    xintercept = as.numeric(CLOSURE), color = "grey20",
+    linetype = "dashed", linewidth = 0.45
+  ) +
+  annotate(
+    "text", x = CLOSURE + 2, y = max(totals$total) * 0.97,
+    label = "Closure of the strait\n(end of February 2026)",
+    hjust = 0, size = 2.7, color = "grey20", lineheight = 0.95
+  ) +
+  geom_text(
+    data = peak, aes(x = date, y = total, label = total, fill = NULL),
+    vjust = -0.5, size = 2.6, color = "grey25", inherit.aes = FALSE
+  ) +
+  scale_fill_manual(
+    values = VESSEL_COLORS, breaks = VESSEL_ORDER,
+    guide = guide_legend(nrow = 1)
+  ) +
+  scale_x_date(
+    date_breaks = "1 month", date_labels = "%b %Y",
+    expand = expansion(mult = c(0.01, 0.01))
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.12)),
+    breaks = scales::breaks_pretty(n = 5)
+  ) +
+  labs(
+    x = NULL, y = "Vessels per day",
+    caption = pub_note(
+      "IMF PortWatch (portwatch.imf.org), daily transit calls, Strait of Hormuz",
+      note = "AIS-based counts of outbound and inbound transits by vessel type."
+    )
+  )
 
-save_pub(p1, "fig1_hormuz_transits.png", w = 7.2, h = 4.2)
+save_pub(p1, "fig01_hormuz_transits.png", w = 7.2, h = 4.2)

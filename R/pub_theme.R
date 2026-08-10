@@ -1,6 +1,4 @@
-# ==============================================================================
-# Shared styling for the publication figure set.
-# ==============================================================================
+# Shared figure styling. Sourced by every pub_*.R script.
 
 library(ragg)
 suppressPackageStartupMessages({
@@ -15,7 +13,7 @@ PUB_FAMILY <- "Arial"
 dir.create(PUB_DIR,  recursive = TRUE, showWarnings = FALSE)
 dir.create(TIFF_DIR, recursive = TRUE, showWarnings = FALSE)
 
-# Okabe-Ito colourblind-safe palette (yellow omitted, too light for lines)
+# Okabe-Ito, colourblind-safe (yellow dropped, too light for lines)
 OI <- c(blue      = "#0072B2", vermillion = "#D55E00", green  = "#009E73",
         orange    = "#E69F00", purple     = "#CC79A7", skyblue = "#56B4E9",
         black     = "#000000", grey       = "#999999")
@@ -47,6 +45,7 @@ if (requireNamespace("ggrepel", quietly = TRUE)) {
   update_geom_defaults("label_repel", list(family = PUB_FAMILY))
 }
 
+# hard-wrapped so the caption never overflows; width is chars per line
 pub_note <- function(source, note = NULL, width = 105) {
   wrap <- function(x) paste(strwrap(x, width = width), collapse = "\n")
   s <- wrap(paste0("Source: ", source, "."))
@@ -58,8 +57,9 @@ save_pub <- function(p, filename, w = 7, h = 4.2) {
   ggsave(path, p, width = w, height = h, dpi = 300, bg = "white",
          device = ragg::agg_png)
   cat(sprintf("Saved: %s\n", path))
+  # journal wants 600 d.p.i. on line drawings, 300 on colour or grayscale
   tiff_path <- file.path(TIFF_DIR, sub("\\.png$", ".tiff", filename))
-  ggsave(tiff_path, p, width = w, height = h, dpi = 300, bg = "white",
+  ggsave(tiff_path, p, width = w, height = h, dpi = 600, bg = "white",
          device = ragg::agg_tiff, compression = "lzw")
   cat(sprintf("Saved: %s\n", tiff_path))
 }

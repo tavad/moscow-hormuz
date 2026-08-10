@@ -1,0 +1,77 @@
+iso3,group,corridor,note
+RUS,target,0,Sanctions target from Feb 2022
+BLR,target,0,Sanctions target; co-belligerent
+AUT,sanctioner,0,EU27
+BEL,sanctioner,0,EU27
+BGR,sanctioner,0,EU27
+HRV,sanctioner,0,EU27
+CYP,sanctioner,0,EU27
+CZE,sanctioner,0,EU27
+DNK,sanctioner,0,EU27
+EST,sanctioner,0,EU27; post-Soviet
+FIN,sanctioner,0,EU27
+FRA,sanctioner,0,EU27
+DEU,sanctioner,0,EU27
+GRC,sanctioner,0,EU27
+HUN,sanctioner,0,EU27; adopted with reservations
+IRL,sanctioner,0,EU27
+ITA,sanctioner,0,EU27
+LVA,sanctioner,0,EU27; post-Soviet
+LTU,sanctioner,0,EU27; post-Soviet
+LUX,sanctioner,0,EU27
+MLT,sanctioner,0,EU27
+NLD,sanctioner,0,EU27
+POL,sanctioner,0,EU27
+PRT,sanctioner,0,EU27
+ROU,sanctioner,0,EU27
+SVK,sanctioner,0,EU27
+SVN,sanctioner,0,EU27
+ESP,sanctioner,0,EU27
+SWE,sanctioner,0,EU27
+USA,sanctioner,0,Primary sender
+GBR,sanctioner,0,Primary sender
+CAN,sanctioner,0,Primary sender
+JPN,sanctioner,0,Aligned
+AUS,sanctioner,0,Aligned
+NZL,sanctioner,0,Aligned
+KOR,sanctioner,0,Aligned
+CHE,sanctioner,0,Adopted EU measures; also a terminal haven
+NOR,sanctioner,0,Aligned
+ISL,sanctioner,0,Aligned
+SGP,sanctioner,0,Imposed measures; also a terminal haven
+UKR,sanctioner,0,Sanctioner and war economy; EXCLUDE from growth tests
+MNE,sanctioner,0,EU candidate; aligned
+ALB,sanctioner,0,EU candidate; aligned
+MKD,sanctioner,0,EU candidate; aligned
+ARM,nonaligned,1,No sanctions; EAEU member; corridor economy
+GEO,nonaligned,1,No sanctions; corridor economy
+AZE,nonaligned,1,No sanctions
+KAZ,nonaligned,1,No sanctions; EAEU member; border economy
+KGZ,nonaligned,1,No sanctions; EAEU member
+UZB,nonaligned,1,No sanctions
+TJK,nonaligned,1,No sanctions
+TKM,nonaligned,0,No sanctions; closed economy
+TUR,nonaligned,1,No sanctions; major transit
+SRB,nonaligned,1,No sanctions; EU candidate that declined alignment
+ARE,nonaligned,1,No sanctions; terminal haven and transit
+JOR,nonaligned,1,No sanctions; Iranian-corridor sensor
+MNG,nonaligned,1,No sanctions
+IND,nonaligned,0,No sanctions
+CHN,nonaligned,0,No sanctions
+BRA,nonaligned,0,No sanctions
+ZAF,nonaligned,0,No sanctions
+IDN,nonaligned,0,No sanctions
+MYS,nonaligned,0,No sanctions
+THA,nonaligned,0,No sanctions
+VNM,nonaligned,0,No sanctions
+PAK,nonaligned,0,No sanctions
+EGY,nonaligned,0,No sanctions
+MAR,nonaligned,0,No sanctions
+SAU,nonaligned,0,No sanctions
+QAT,nonaligned,0,No sanctions
+KWT,nonaligned,0,No sanctions
+OMN,nonaligned,0,No sanctions
+BHR,nonaligned,0,No sanctions
+ISR,ambiguous,0,Partial alignment; excluded from the sharp comparison
+MDA,ambiguous,1,Partial EU alignment; corridor economy; reported separately
+BIH,ambiguous,0,Partial alignment

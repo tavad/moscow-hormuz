@@ -1,7 +1,4 @@
-# ==============================================================================
-# Publication copy of 02_capital_flows_imf.R, producing manuscript Figures 2,
-# 3, 4 and 6. The in-house original is untouched.
-# ==============================================================================
+# Figures 2, 3, 4 and 8. IRFCL reserves and gold, MFS rates, WEO GDP.
 
 suppressPackageStartupMessages({
   library(lubridate)
@@ -10,15 +7,18 @@ suppressPackageStartupMessages({
   library(jsonlite)
   library(countrycode)
 })
-source("pub_theme.R")
+source("R/pub_theme.R")
 
-#### Config
 IMF_BASE  <- "https://api.imf.org/external/sdmx/2.1"
 CACHE_DIR <- "cache"
 dir.create(CACHE_DIR, showWarnings = FALSE)
 
 CRISIS_START  <- as.Date("2022-02-01")
 FTO_PER_TONNE <- 32150.7466574
+
+# reporters file on their own schedule, so an open end date lets one economy
+# gain a month on the rest and drift off the published number
+DATA_CUT <- as.Date("2026-06-30")
 
 HIGHLIGHT <- c("CHE","SGP","IND","CHN","ARM","SAU","RUS","TUR","HKG",
                "ARE","JPN","UKR","GEO","AZE","USA","DEU")
@@ -27,13 +27,12 @@ iso_label <- function(iso3) {
   lab <- countrycode(iso3, "iso3c", "country.name", warn = FALSE)
   ov  <- c(USA="USA", GBR="UK", KOR="S. Korea", ARE="UAE", HKG="Hong Kong",
            CHE="Switzerland", SGP="Singapore", CZE="Czechia", RUS="Russia",
-           TUR="Turkey", VNM="Vietnam", LAO="Laos")
+           TUR="Turkey", VNM="Vietnam", LAO="Laos", KGZ="Kyrgyz Republic")
   out <- ifelse(iso3 %in% names(ov), ov[iso3], lab)
   out[is.na(out)] <- iso3[is.na(out)]
   unname(out)
 }
 
-#### IMF SDMX-JSON helpers
 imf_time_to_date <- function(x) {
   d  <- as.Date(rep(NA_character_, length(x)))
   m  <- str_match(x, "^(\\d{4})-M(\\d{2})$")
@@ -107,7 +106,6 @@ gdp_fetch <- function(year = "2025", cache_name = "02_imf_gdp.rds", ttl_hours = 
   df
 }
 
-#### Load
 cat("Fetching IMF IRFCL total reserves (USD)...\n")
 fx_total <- imf_fetch("IRFCL", ".IRFCLDT1_IRFCL65_USD.S1XS1311.M",
                       start = "2015-01", cache_name = "02_imf_fx_total.rds", ttl_hours = 24) |>
@@ -121,18 +119,19 @@ gold_usd <- imf_fetch("IRFCL", ".IRFCLDT1_IRFCL56_USD.S1XS1311.M",
 fx_raw <- fx_total |>
   left_join(gold_usd, by = c("iso3", "date")) |>
   mutate(value = total_musd - coalesce(gold_musd, 0)) |>
-  filter(!is.na(value), value > 0, date <= Sys.Date()) |>
+  filter(!is.na(value), value > 0, date <= DATA_CUT) |>
   mutate(label = iso_label(iso3))
 
 cat("Fetching IMF IRFCL gold volume (fine troy oz)...\n")
-# IRFCL 12.0.0 (2026-07-09) renamed IRFCL56_FTO -> IRFCL56V_FTO (volume; GB/UG split out bullion vs unallocated). Own cache name. The original script's cache stays on the old code.
+# IRFCL 12.0.0 (2026-07-09) renamed IRFCL56_FTO -> IRFCL56V_FTO and split
+# bullion from unallocated. Own cache name.
 gold_raw <- imf_fetch("IRFCL", ".IRFCLDT1_IRFCL56V_FTO.S1XS1311.M",
                       start = "2015-01", cache_name = "pub_02_imf_gold_v.rds", ttl_hours = 24) |>
   transmute(iso3 = COUNTRY, date, value = value / FTO_PER_TONNE) |>
-  filter(!is.na(value), value > 0, date <= Sys.Date()) |>
+  filter(!is.na(value), value > 0, date <= DATA_CUT) |>
   group_by(iso3) |>
   filter(max(value) <= 9000) |>
-  # drop unit-break series: any 100x month-over-month jump is a reporting error, not a purchase (e.g. Honduras 0.696 t -> 696 t in May 2026)
+  # unit breaks, not purchases: Honduras 0.696 t -> 696 t, May 2026
   arrange(date, .by_group = TRUE) |>
   filter(all(abs(diff(log10(value))) < 2)) |>
   ungroup() |>
@@ -142,7 +141,7 @@ cat("Fetching IMF MFS money-market rate...\n")
 rate_raw <- imf_fetch("MFS_IR", ".MMRT_RT_PT_A_PT.M",
                       start = "2015-01", cache_name = "02_imf_rate.rds", ttl_hours = 24) |>
   transmute(iso3 = COUNTRY, date, value) |>
-  filter(!is.na(value), date <= Sys.Date())
+  filter(!is.na(value), date <= DATA_CUT)
 
 cat("Fetching IMF WEO GDP...\n")
 gdp_tbl <- gdp_fetch("2025")
@@ -184,37 +183,56 @@ iranian_wave <- c(as.Date("2025-10-01"), max(p12_df$date))
 closure_date <- as.Date("2026-02-28")
 y_top12      <- max(p12_df$indexed)
 
-p12 <- ggplot(p12_df, aes(date, indexed, color = label)) +
-  annotate("rect", xmin = russian_wave[1], xmax = russian_wave[2],
-           ymin = -Inf, ymax = Inf, fill = "grey55", alpha = 0.13) +
-  annotate("rect", xmin = iranian_wave[1], xmax = iranian_wave[2],
-           ymin = -Inf, ymax = Inf, fill = "grey55", alpha = 0.13) +
-  annotate("text", x = russian_wave[1] + 12, y = y_top12 * 1.03,
-           label = "Russian wave (2022)", hjust = 0, size = 2.7, color = "grey30") +
-  annotate("text", x = iranian_wave[1] + 12, y = y_top12 * 1.03,
-           label = "Iranian wave (2025–26)", hjust = 1, size = 2.7, color = "grey30") +
-  geom_vline(xintercept = as.numeric(closure_date), color = "grey20",
-             linetype = "dotted", linewidth = 0.45) +
-  annotate("text", x = closure_date + 10, y = 45,
-           label = "Hormuz\nclosure", hjust = 0, size = 2.5, color = "grey30",
-           lineheight = 0.95) +
+p12 <- p12_df |> 
+  ggplot(aes(date, indexed, color = label)) +
+  annotate(
+    "rect", xmin = russian_wave[1], xmax = russian_wave[2],
+    ymin = -Inf, ymax = Inf, fill = "grey55", alpha = 0.13
+  ) +
+  annotate(
+    "rect", xmin = iranian_wave[1], xmax = iranian_wave[2],
+    ymin = -Inf, ymax = Inf, fill = "grey55", alpha = 0.13
+  ) +
+  annotate(
+    "text", x = russian_wave[1] + 12, y = y_top12 * 1.03,
+    label = "Russian wave (2022)", hjust = 0, size = 2.7, color = "grey30"
+  ) +
+  annotate(
+    "text", x = iranian_wave[1] + 12, y = y_top12 * 1.03,
+    label = "Iranian wave (2025–26)", hjust = 1, size = 2.7, color = "grey30"
+  ) +
+  geom_vline(
+    xintercept = as.numeric(closure_date), color = "grey20",
+    linetype = "dotted", linewidth = 0.45
+  ) +
+  annotate(
+    "text", x = closure_date + 10, y = 45,
+    label = "Hormuz\nclosure", hjust = 0, size = 2.5, color = "grey30",
+    lineheight = 0.95
+  ) +
   geom_hline(yintercept = 100, linetype = "dashed", color = "grey55", linewidth = 0.4) +
   geom_line(data = filter(p12_df, iso3 != "ARM"), linewidth = 0.65) +
   geom_line(data = filter(p12_df, iso3 == "ARM"), linewidth = 1.1) +
-  geom_label_repel(data = p12_labels,
-                   aes(label = sprintf("%s (%.0f)", label, indexed)),
-                   size = 2.6, fontface = "bold", nudge_x = 40, direction = "y",
-                   box.padding = 0.22, max.overlaps = 12, label.size = 0.15,
-                   alpha = 0.95, seed = 42) +
+  geom_label_repel(
+    data = p12_labels,
+    aes(label = sprintf("%s (%.0f)", label, indexed)),
+    size = 2.6, fontface = "bold", nudge_x = 40, direction = "y",
+    box.padding = 0.22, max.overlaps = 12, label.size = 0.15,
+    alpha = 0.95, seed = 42
+  ) +
   scale_color_manual(values = P12_COLORS, guide = "none") +
-  scale_x_date(date_breaks = "6 months", date_labels = "%b %Y",
-               expand = expansion(mult = c(0.01, 0.09))) +
+  scale_x_date(
+    date_breaks = "6 months", date_labels = "%b %Y",
+    expand = expansion(mult = c(0.01, 0.09))
+  ) +
   scale_y_continuous(labels = \(x) sprintf("%.0f", x)) +
-  labs(x = NULL, y = "FX reserves excluding gold (Feb 2022 = 100)",
-       caption = pub_note(SRC_RES,
-         note = "Monthly, in US dollars. Armenia in black."))
+  labs(
+    x = NULL, y = "FX reserves excluding gold (Feb 2022 = 100)",
+    caption = pub_note(SRC_RES,
+                       note = "Monthly, in US dollars. Armenia in black.")
+  )
 
-save_pub(p12, "fig2_fx_reserve_divergence.png", w = 7.5, h = 4.4)
+save_pub(p12, "fig02_fx_reserve_divergence.png", w = 7.5, h = 4.4)
 
 #### Figure 3 - cumulative reserve change since Feb 2022, % of GDP
 cat("Figure 3...\n")
@@ -231,45 +249,63 @@ cum_2022 <- fx_raw |>
     latest_date = max(date),
     .groups = "drop"
   ) |>
-  filter(!is.na(base_feb22), latest_date >= as.Date("2025-10-01"),
-         !iso3 %in% EURO_ARTIFACTS) |>
+  filter(
+    !is.na(base_feb22), latest_date >= as.Date("2025-10-01"),
+    !iso3 %in% EURO_ARTIFACTS
+  ) |>
   left_join(gdp_tbl, by = "iso3") |>
   mutate(gdp_cum_pct = (latest_val - base_feb22) / 1e3 / gdp_b * 100) |>
   filter(!is.na(gdp_cum_pct), is.finite(gdp_cum_pct))
 
-top_10b <- bind_rows(
+top_10b <- 
+  bind_rows(
     slice_max(cum_2022, gdp_cum_pct, n = 10),
     slice_min(cum_2022, gdp_cum_pct, n = 4),
     filter(cum_2022, iso3 %in% FORCE_10B)
   ) |>
   distinct(iso3, .keep_all = TRUE) |>
   arrange(gdp_cum_pct) |>
-  mutate(direction  = if_else(gdp_cum_pct >= 0, "Accumulation", "Decline"),
-         is_hl      = iso3 %in% CORRIDOR_10B,
-         label_disp = fct_inorder(label),
-         label_face = if_else(is_hl, "bold", "plain"))
+  mutate(
+    direction  = if_else(gdp_cum_pct >= 0, "Accumulation", "Decline"),
+    is_hl      = iso3 %in% CORRIDOR_10B,
+    label_disp = fct_inorder(label),
+    label_face = if_else(is_hl, "bold", "plain")
+  )
 
-p10b <- ggplot(top_10b, aes(gdp_cum_pct, label_disp, fill = direction)) +
+p10b <- top_10b |> 
+  ggplot(aes(gdp_cum_pct, label_disp, fill = direction)) +
   geom_col(width = 0.7) +
   geom_vline(xintercept = 0, linewidth = 0.4, color = "grey40") +
-  geom_text(aes(label = sprintf("%+.1f", gdp_cum_pct),
-                hjust = if_else(gdp_cum_pct >= 0, -0.15, 1.15)),
-            size = 2.5, color = "grey30") +
-  scale_fill_manual(values = c("Accumulation" = unname(OI["blue"]),
-                               "Decline"      = unname(OI["vermillion"]))) +
-  scale_x_continuous(labels = \(x) sprintf("%+.0f%%", x),
-                     expand = expansion(mult = c(0.08, 0.12))) +
-  labs(x = "Change in FX reserves since February 2022, % of GDP", y = NULL,
-       caption = pub_note(paste0(SRC_RES, "; GDP: IMF WEO"),
-         note = paste0("FX reserves exclude gold. Corridor and transit economies ",
-                       "in bold.\nCroatia and Bulgaria excluded (euro-accession ",
-                       "transfers to the ECB, not flows)."))) +
-  theme(axis.text.y = element_text(
-          face = top_10b$label_face[order(as.integer(top_10b$label_disp))],
-          size = 8),
-        legend.position = "none")
+  geom_text(
+    aes(label = sprintf("%+.1f", gdp_cum_pct),
+        hjust = if_else(gdp_cum_pct >= 0, -0.15, 1.15)),
+    size = 2.5, color = "grey30"
+  ) +
+  scale_fill_manual(
+    values = c("Accumulation" = unname(OI["blue"]),
+               "Decline"      = unname(OI["vermillion"]))
+  ) +
+  scale_x_continuous(
+    labels = \(x) sprintf("%+.0f%%", x),
+    expand = expansion(mult = c(0.08, 0.12))
+  ) +
+  labs(
+    x = "Change in FX reserves since February 2022, % of GDP", y = NULL,
+    caption = pub_note(
+      paste0(SRC_RES, "; GDP: IMF WEO"),
+      note = paste0("FX reserves exclude gold. Corridor and transit economies ",
+                    "in bold.\nCroatia and Bulgaria excluded (euro-accession ",
+                    "transfers to the ECB, not flows).")
+    )
+  ) +
+  theme(
+    axis.text.y = element_text(
+      face = top_10b$label_face[order(as.integer(top_10b$label_disp))],
+      size = 8),
+    legend.position = "none"
+  )
 
-save_pub(p10b, "fig3_reserve_change_gdp.png", w = 6.8, h = 5.2)
+save_pub(p10b, "fig03_reserve_change_gdp.png", w = 6.8, h = 5.2)
 
 #### Figure 4 - gold accumulation since Feb 2022
 cat("Figure 4...\n")
@@ -294,7 +330,8 @@ gold_cols <- setNames(
   top_gold_buyers$label
 )
 
-p9 <- ggplot(gold_plot_df, aes(date, cum_change, color = label)) +
+p9 <- gold_plot_df |>
+  ggplot(aes(date, cum_change, color = label)) +
   geom_hline(yintercept = 0, linewidth = 0.4, color = "grey60") +
   geom_line(linewidth = 0.7) +
   geom_label_repel(
@@ -304,20 +341,23 @@ p9 <- ggplot(gold_plot_df, aes(date, cum_change, color = label)) +
     box.padding = 0.18, max.overlaps = 15, label.size = 0.15, seed = 42
   ) +
   scale_color_manual(values = gold_cols, guide = "none") +
-  scale_x_date(breaks = seq(as.Date("2022-07-01"), max(gold_plot_df$date),
-                            by = "6 months"),
-               date_labels = "%b %Y",
-               expand = expansion(mult = c(0.01, 0.14))) +
+  scale_x_date(
+    breaks = seq(as.Date("2022-07-01"), max(gold_plot_df$date),
+                 by = "6 months"),
+    date_labels = "%b %Y",
+    expand = expansion(mult = c(0.01, 0.14))
+  ) +
   scale_y_continuous(labels = \(x) sprintf("%+.0f", x)) +
-  labs(x = NULL, y = "Cumulative change since Feb 2022, tonnes",
-       caption = pub_note(SRC_GOLD,
-         note = "The twelve largest accumulators among IRFCL reporters."))
+  labs(
+    x = NULL, y = "Cumulative change since Feb 2022, tonnes",
+    caption = pub_note(SRC_GOLD,
+                       note = "The twelve largest accumulators among IRFCL reporters.")
+  )
 
-save_pub(p9, "fig4_gold_accumulation.png", w = 7.2, h = 4.8)
+save_pub(p9, "fig04_gold_accumulation.png", w = 7.2, h = 4.8)
 
-#### Figure 6 - absorption vs defence, both waves
-# Axes follow the manuscript caption: reserve dynamics on x, policy-rate proxy (money-market rate) change on y. Absorbers sit lower-right (reserves up,  rates flat), defenders upper-left (reserves down, rates up).
-cat("Figure 6...\n")
+#### Figure 8 - absorption vs defence, both waves
+cat("Figure 8...\n")
 
 window_change <- function(res_df, rate_df, start, end, wave_label) {
   res <- res_df |>
@@ -357,6 +397,7 @@ waves_df <- bind_rows(
   window_change(fx_raw, rate_raw, as.Date("2025-10-01"), wave2_end,
                 sprintf("Iranian wave (Oct 2025–%s)", format(wave2_end, "%b %Y")))
 ) |>
+  # euro-accession transfers are not flows, same exclusion as Figure 3
   filter(!iso3 %in% EURO_ARTIFACTS) |>
   mutate(
     wave = fct_inorder(wave),
@@ -376,29 +417,38 @@ zone_cols <- c(
   "Absorbing while tightening"                = unname(OI["skyblue"]),
   "Stable"                                    = "grey72")
 
-p11 <- ggplot(waves_df, aes(res_pct, rate_chg, color = zone)) +
-  annotate("rect", xmin = -Inf, xmax = 0, ymin = 0, ymax = Inf,
-           fill = "grey50", alpha = 0.08) +
+p11 <- waves_df |> 
+  ggplot(aes(res_pct, rate_chg, color = zone)) +
+  annotate(
+    "rect", xmin = -Inf, xmax = 0, ymin = 0, ymax = Inf,
+    fill = "grey50", alpha = 0.08
+  ) +
   geom_hline(yintercept = 0, linewidth = 0.4, color = "grey50") +
   geom_vline(xintercept = 0, linewidth = 0.4, color = "grey50") +
   geom_point(data = \(d) filter(d, !show_label), size = 1.5, alpha = 0.45) +
   geom_point(data = \(d) filter(d, show_label), size = 2.6, alpha = 0.9) +
-  geom_label_repel(data = \(d) filter(d, show_label), aes(label = label),
-                   size = 2.4, fontface = "bold", box.padding = 0.35,
-                   max.overlaps = 20, label.size = 0.15, alpha = 0.92,
-                   seed = 42, show.legend = FALSE) +
+  geom_label_repel(
+    data = \(d) filter(d, show_label), aes(label = label),
+    size = 2.4, fontface = "bold", box.padding = 0.35,
+    max.overlaps = 20, label.size = 0.15, alpha = 0.92,
+    seed = 42, show.legend = FALSE
+  ) +
   facet_wrap(~wave, scales = "free_x") +
-  scale_color_manual(values = zone_cols,
-                     guide = guide_legend(nrow = 2, byrow = TRUE,
-                                          override.aes = list(size = 2.6))) +
+  scale_color_manual(
+    values = zone_cols,
+    guide = guide_legend(nrow = 2, byrow = TRUE,
+                         override.aes = list(size = 2.6))
+  ) +
   scale_x_continuous(labels = \(x) sprintf("%+.0f%%", x)) +
   scale_y_continuous(labels = \(x) sprintf("%+.1f", x)) +
-  labs(x = "Change in FX reserves excluding gold over the wave window, %",
-       y = "Change in money-market rate, pp",
-       caption = pub_note(
-         paste0(SRC_RES, "; rates: IMF MFS money-market rate"),
-         note = paste0("Shaded quadrant: currency defence (reserves down, ",
-                       "rates up)."))) +
+  labs(
+    x = "Change in FX reserves excluding gold over the wave window, %",
+    y = "Change in money-market rate, pp",
+    caption = pub_note(
+      paste0(SRC_RES, "; rates: IMF MFS money-market rate"),
+      note = paste0("Shaded quadrant: currency defence (reserves down, ",
+                    "rates up)."))
+  ) +
   theme(legend.position = "bottom")
 
-save_pub(p11, "fig6_absorption_vs_defence.png", w = 7.4, h = 4.8)
+save_pub(p11, "fig08_absorption_vs_defence.png", w = 7.4, h = 4.8)
